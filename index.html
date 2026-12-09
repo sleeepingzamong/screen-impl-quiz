@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>화면 구현 형광펜 퀴즈</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&family=Noto+Serif+KR:wght@600;700&display=swap">
+<style>
+/* VOICE: 시험 전날 혼자 푸는 기출 문제지. 차분하고 또렷하게.
+   IDEA: OMR 답안지. 번호마다 버블을 칠하고, 정답은 형광펜으로 그어 준다.
+   PICTURE: 문제지 카드와 그 위의 OMR 답안 줄(문항별 버블).
+   COLOUR and TYPE: 흰 종이, OMR 장미색 줄, 먹색 사인펜, 형광펜 노랑. 문제는 Noto Serif KR, 화면은 Noto Sans KR.
+   LAYOUT: 760px 한 칸. 범위 선택, 문제지, 해설과 다음 버튼 순서. */
+:root{color-scheme:light dark;
+  --bg:light-dark(#f7f6f2,#121414);--paper:light-dark(#ffffff,#1b1e1e);--ink:light-dark(#1c1f1e,#eceeec);
+  --muted:light-dark(#5d6461,#a3aba7);--line:light-dark(#e4e1d9,#2f3433);
+  --omr:light-dark(#c8336e,#f08bb0);--omr-soft:light-dark(#fbe7ef,#3b2030);
+  --marker:light-dark(#fff066,#6b6420);--marker-ink:light-dark(#1c1f1e,#fff8c2);
+  --ok:light-dark(#1d7a4b,#74d6a3);--bad:light-dark(#c4262e,#ff8f86);--fill:light-dark(#1c1f1e,#eceeec)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif;overflow-x:clip}
+.wrap{max-width:760px;margin:0 auto;padding:clamp(24px,4vw,48px) max(4vw,16px) 64px;display:flex;flex-direction:column;gap:20px}
+h1{font:700 clamp(30px,5vw,42px)/1.1 "Noto Serif KR",serif;margin:0;text-wrap:balance}
+h1 .mk{background:linear-gradient(transparent 55%,var(--marker) 55%);color:var(--marker-ink);padding:0 3px}
+.lead{margin:6px 0 0;color:var(--muted)}
+.lead a{color:var(--omr);font-weight:500}
+.setup{display:flex;flex-direction:column;gap:10px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.row .lab{font-size:14px;color:var(--muted);width:4.5em;flex:none}
+.chip{font:inherit;font-size:15px;font-weight:500;line-height:1;min-height:44px;padding:0 14px;border-radius:22px;border:1px solid var(--line);background:var(--paper);color:var(--ink);cursor:pointer}
+.chip .n{font-size:13px;color:var(--muted);margin-left:6px}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.chip[aria-pressed=true] .n{color:inherit;opacity:.75}
+.hint{font-size:13px;color:var(--muted);margin:0}
+.sheet{background:var(--paper);border:1px solid var(--line);border-top:4px solid var(--omr);border-radius:6px;padding:clamp(18px,3vw,28px);display:flex;flex-direction:column;gap:18px}
+.omr{display:flex;flex-wrap:wrap;gap:6px;padding-bottom:14px;border-bottom:1px dashed var(--omr)}
+.omr span{width:26px;height:18px;border-radius:9px;border:1.5px solid var(--omr);font-size:10px;line-height:15px;text-align:center;color:var(--omr);font-variant-numeric:tabular-nums}
+.omr .cur{background:var(--omr-soft);font-weight:700}
+.omr .ok{background:var(--marker);border-color:var(--marker);color:var(--marker-ink)}
+.omr .bad{border-color:var(--bad);color:var(--bad);text-decoration:line-through}
+.meta{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;font-size:14px;color:var(--muted)}
+.meta b{color:var(--omr);font-weight:700}
+.q{font:600 clamp(19px,2.6vw,22px)/1.5 "Noto Serif KR",serif;margin:0;outline:none}
+.opts{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.opt{width:100%;display:flex;gap:12px;align-items:flex-start;text-align:left;font:inherit;color:inherit;background:none;border:1px solid var(--line);border-radius:8px;padding:12px 14px;min-height:48px;cursor:pointer}
+.opt:hover:not(:disabled){border-color:var(--omr)}
+.opt:disabled{cursor:default}
+.bub{flex:none;width:30px;height:22px;border-radius:11px;border:1.5px solid var(--omr);color:var(--omr);font-size:12px;font-weight:700;line-height:19px;text-align:center;margin-top:1px}
+.opt .tx{padding:0 2px}
+.opt.pick .bub{background:var(--fill);border-color:var(--fill);color:var(--paper)}
+.opt.right{border-color:var(--ok)}
+.opt.right .tx{background:linear-gradient(transparent 45%,var(--marker) 45%);color:var(--marker-ink);-webkit-box-decoration-break:clone;box-decoration-break:clone}
+.opt.wrong{border-color:var(--bad)}
+.opt.wrong .tx{text-decoration:line-through;text-decoration-color:var(--bad);color:var(--muted)}
+.tagr{margin-left:auto;flex:none;font-size:13px;font-weight:700;align-self:center}
+.right .tagr{color:var(--ok)}.wrong .tagr{color:var(--bad)}
+.exp{border-left:3px solid var(--omr);padding:4px 0 4px 14px;display:flex;flex-direction:column;gap:4px}
+.exp .v{font-weight:700}
+.exp .v.ok{color:var(--ok)}.exp .v.bad{color:var(--bad)}
+.exp p{margin:0}
+.exp .src{font-size:14px;color:var(--muted)}
+.foot{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.tally{font-size:14px;color:var(--muted);font-variant-numeric:tabular-nums}
+.btn{font:inherit;font-size:16px;font-weight:700;line-height:1;min-height:46px;padding:0 20px;border-radius:8px;border:0;background:var(--omr);color:#fff;cursor:pointer}
+.btn:disabled{opacity:.35;cursor:default}
+.btn.ghost{background:none;color:var(--ink);border:1px solid var(--line)}
+:focus-visible{outline:2px solid var(--omr);outline-offset:2px}
+.score{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}
+.score .big{font:700 clamp(44px,9vw,64px)/1 "Noto Serif KR",serif;font-variant-numeric:tabular-nums}
+.score .pct{font-size:20px;font-weight:700;color:var(--omr)}
+.score .best{font-size:14px;color:var(--muted);width:100%}
+.bars{display:flex;flex-direction:column;gap:8px}
+.bar{display:grid;grid-template-columns:8.5em minmax(0,1fr) 4.5em;gap:10px;align-items:center;font-size:14px}
+.bar .tr{height:12px;border-radius:6px;background:var(--omr-soft);overflow:hidden}
+.bar .tr i{display:block;height:100%;background:var(--omr)}
+.bar .v{text-align:right;font-variant-numeric:tabular-nums;color:var(--muted)}
+.wl{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:12px}
+.wl li{border-top:1px solid var(--line);padding-top:12px;display:flex;flex-direction:column;gap:4px}
+.wl .wq{font-weight:500}
+.wl .mine{color:var(--muted);text-decoration:line-through;text-decoration-color:var(--bad)}
+.wl .ans span{background:linear-gradient(transparent 45%,var(--marker) 45%);color:var(--marker-ink);padding:0 2px}
+.wl .src{font-size:13px;color:var(--muted)}
+h2.sec{font:700 18px/1.3 "Noto Serif KR",serif;margin:0}
+.acts{display:flex;gap:10px;flex-wrap:wrap}
+.keys{font-size:13px;color:var(--muted);margin:0}
+@media(max-width:600px){.row .lab{width:100%}.bar{grid-template-columns:6.5em minmax(0,1fr) 4em}.keys{display:none}}
+@media(prefers-reduced-motion:no-preference){.sheet{transition:opacity .15s}.sheet.fade{opacity:.4}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1><span class="mk">화면 구현</span> 퀴즈</h1>
+    <p class="lead">화면 구현 학습모듈에서 형광펜과 펜으로 표시한 내용으로 만든 객관식 문제예요. 형광펜 밖 관련 용어로 만든 문제에는 따로 표시가 붙어요. <a href="notes.html">요약노트 보기</a></p>
+  </header>
+  <section class="setup" aria-label="문제 범위">
+    <div class="row"><span class="lab">범위</span><div class="row" id="scopes"></div></div>
+    <div class="row"><span class="lab">문제 수</span><div class="row" id="counts"></div></div>
+    <p class="hint">범위나 문제 수를 바꾸면 새로 섞어서 시작해요. 문제와 보기 순서는 매번 바뀌어요.</p>
+  </section>
+  <main class="sheet" id="sheet" aria-live="polite"></main>
+  <p class="keys">키보드: 1~4로 답 고르기, Enter로 다음 문제</p>
+</div>
+<script>
+{
+const DOCS={a:"1-1 UI 설계 내용 확인",b:"1-2 UI 메뉴 구조 확인",c:"2-1 UI 설계 구현",d:"2-2 UI 제어 구현",e:"2-3 UI 테스트 설계"};
+const SHORT={all:"전체",a:"1-1 설계 내용",b:"1-2 메뉴 구조",c:"2-1 설계 구현",d:"2-2 제어 구현",e:"2-3 테스트 설계"};
+// [단원, 쪽, 문제, 정답, 오답1, 오답2, 오답3, 해설, "r"=형광펜 밖 관련 용어]
+const Q=[
+["a",16,"명령과 출력이 텍스트 형태로 표현되는 사용자 인터페이스는?","CLI","GUI","NUI","DOM","CLI는 Command Line Interface(명령어 라인 인터페이스)다."],
+["a",16,"사용자가 컴퓨터의 자원을 사용할 수 있도록 구성 요소들이 그래픽 형태로 표현되는 인터페이스는?","GUI","CLI","NUI","CSS",""],
+["a",16,"몸짓, 말소리만으로도 IT 기기를 사용할 수 있는 사용자 인터페이스는?","NUI","GUI","CLI","API","NUI는 Natural User Interface(자연어 유저 인터페이스)다."],
+["a",16,"CLI의 영어 원어는?","Command Line Interface","Common Language Interface","Client Link Interface","Command Logic Integration",""],
+["a",16,"GUI의 영어 원어는?","Graphical User Interface","General User Interface","Graphic Unit Integration","Global User Interaction",""],
+["a",16,"NUI의 N이 뜻하는 것은?","Natural","Network","Navigation","Numeric","NUI = Natural User Interface"],
+["a",16,"시스템 전반에 걸쳐 모든 UI에 공통적으로 적용되는 내용(화면 구성, 화면 이동 등)을 뜻하는 것은?","UI 표준","UI 지침","UI 설계서","제약사항","UI 지침은 UI 개발 과정에서 지켜져야 할 공통의 조건이다."],
+["a",16,"UI 개발 과정에서 UI 요구사항이나 구현 제약사항 등 지켜져야 할 공통의 조건은?","UI 지침","UI 표준","유스케이스","스토리보드",""],
+["a",17,"개발과 관련된 정책이나 업무 규칙, 특정 소프트웨어나 프로그램의 사용, 데이터 사용과 관련된 제약은?","기술 제약사항","표준 적합 제약사항","UI 지침","대안 흐름","파란 펜 밑줄 부분이다."],
+["a",17,"개발할 때 적용할 업무 영역의 표준이나 법규에 관한 제약사항은?","표준 적합 제약사항","기술 제약사항","웹 표준","UI 표준","파란 펜 밑줄 부분이다."],
+["a",17,"‘표준 적합 제약사항’의 영어 표현은?","Standard compliance constraints","Technical constraints","Constraints Requirements","Web Standards",""],
+["a",17,"‘기술 제약사항’의 영어 표현은?","Technical constraints","Standard compliance constraints","Technology Requirements","Cross Browsing",""],
+["a",17,"기획 단계에서 페이지 레이아웃이나 화면 이동, 구성 요소에 대한 내용을 기술한 문서는?","와이어프레임","스토리보드","목업","프로토타입",""],
+["a",17,"와이어프레임의 내용에 디스크립션 등을 포함한 설계 문서는?","스토리보드","와이어프레임","목업","UI 설계서",""],
+["a",17,"설계 단계에서 실제 화면과 같은 형태의 모형은?","목업","와이어프레임","스토리보드","사이트 맵","목업의 영어는 Mockup이다."],
+["a",17,"인터랙션(상호작용)이 포함되어 테스트가 가능한 형태의 UI 개발 도구는?","프로토타입","목업","와이어프레임","스토리보드","","r"],
+["b",23,"사용자가 업무를 쉽고 편리하게 수행하는 것에 의미를 두는 개념은?","사용성","유용성","접근성","호환성","파란 펜 밑줄: 쉽고 편리하게 수행하는 것에"],
+["b",23,"사용자가 업무를 수행하는 데 있어 얼마나 정확하게 수행할 수 있는지를 나타내는 것은?","유용성","사용성","가독성","명료성","파란 펜 밑줄: 정확하게 수행할 수 있는지를"],
+["b",23,"사용성과 유용성의 차이로 옳은 것은?","사용성은 쉽고 편리하게, 유용성은 정확하게 수행하는 것에 초점을 둔다","사용성은 정확하게, 유용성은 쉽고 편리하게 수행하는 것에 초점을 둔다","둘 다 장애인의 웹 접근을 보장하는 것을 뜻한다","사용성은 하드웨어 환경이 달라도 동등한 서비스를 제공하는 것이다",""],
+["b",23,"‘유용성’의 영어 표현은?","Usefulness","Usability","Accessibility","Availability","사용성은 Usability다."],
+["b",23,"사용자가 사이트에서 원하는 정보를 찾도록 안내하는 것은?","내비게이션","정보 구조","유스케이스","스토리보드",""],
+["b",23,"내비게이션과 관계가 있는 것으로 교재에 나온 것은?","사이트 맵(사이트 구조)","광과민성 발작 예방","표준 적합 제약사항","DOM",""],
+["b",23,"내비게이션을 구성하는 요소로 옳은 것은?","메뉴, 버튼, 링크","Header, Footer, Aside","선택자, 속성, 값","서버, 클라이언트, HTTP",""],
+["b",23,"사이트 맵이라고도 하며, 메뉴의 구조를 표현해 사이트의 구조를 파악할 수 있게 하는 것은?","정보 구조 (Information Architecture)","내비게이션 (Navigation)","와이어프레임 (Wireframe)","유스케이스 (Use Case)","","r"],
+["b",24,"유스케이스 명세서의 흐름(시나리오) 중 오류가 없는 정상적인 흐름을 기록하는 것은?","기본 흐름","대안 흐름","실행 전 조건","기타 요구사항",""],
+["b",24,"유스케이스 명세서에서 정상적인 기본 흐름에서 벗어나는 예외의 경우를 기록하는 것은?","대안 흐름","기본 흐름","실행 후 조건","우선순위",""],
+["b",24,"유스케이스 실행의 주인공(예: 학생 또는 교수)을 적는 명세서 항목은?","관련 액터","개요","우선순위","실행 전 조건","","r"],
+["b",30,"로그인 유스케이스의 기본 흐름에서 학생의 아이디가 정보 목록에 있으면 시스템이 하는 일은?","로그인 상태로 전환한다","회원가입 화면을 표시한다","로그인 불가 메시지를 발생한다","가입 거절 메시지를 나타낸다",""],
+["b",30,"로그인 유스케이스에서 로그인에 성공하면 로그인 메뉴는 어떻게 되나?","‘로그아웃’으로 변경한다","‘회원가입’으로 변경한다","메뉴에서 사라진다","‘마이페이지’로 변경한다",""],
+["b",30,"로그인 유스케이스에서 학생은 언제까지 로그인 상태를 유지하나?","로그아웃을 선택하기 전까지","브라우저를 닫을 때까지","3초 동안","10회 로그인할 때까지",""],
+["b",30,"학생의 아이디가 회원 목록에 없을 때(대안 흐름) 시스템이 가장 먼저 하는 일은?","로그인 불가 메시지를 발생한다","회원가입 화면을 표시한다","로그인 상태로 전환한다","가입 거절 메시지를 나타낸다","그다음에 회원가입 화면을 표시한다."],
+["b",30,"대안 흐름에서 학생의 인적 사항이 있는 경우 시스템이 하는 일은?","가입 인증 절차를 거쳐 회원 정보 목록에 자료를 추가한다","가입 거절 메시지를 나타낸다","로그인 불가 메시지를 발생한다","로그아웃 상태로 전환한다",""],
+["b",30,"대안 흐름에서 학생의 인적 사항이 학교의 재학생이 아닌 경우는?","가입 거절 메시지를 나타낸다","가입 인증 절차를 거쳐 자료를 추가한다","로그인 상태를 유지한다","로그인 화면을 다시 보여준다",""],
+["c",35,"월드 와이드 웹을 위한 표준을 개발하고 장려하는 국제적인 컨소시엄 조직은?","W3C","KWCAG","WCAG 2.0","ISO",""],
+["c",35,"W3C의 원어는?","World Wide Web Consortium","World Wide Web Committee","Web Content Consortium","World Web Code Center",""],
+["c",35,"장애인이 비장애인과 동등하게 웹 콘텐츠에 접근할 수 있도록 웹 콘텐츠를 제작하는 방법을 기술한 국내 지침은?","한국형 웹 콘텐츠 접근성 지침(KWCAG)","전자정부 웹 표준 준수 지침","W3C","웹 호환성 지침",""],
+["c",35,"KWCAG가 국내 실정에 맞게 반영한 해외 가이드라인은?","WCAG 2.0 (웹 콘텐츠 접근성 가이드라인 2.0)","ISO 9241-11","KICS.OT-10.0003","HTML5","KICS.OT-10.0003은 KWCAG 이전의 국내 ‘인터넷 웹 콘텐츠 접근성 지침’이다."],
+["c",35,"KWCAG의 영어 원어는?","Korean Web Content Accessibility Guidelines","Korean Web Compatibility And Guide","Korea Web Content Architecture Guide","Korean Web Code Accessibility Group",""],
+["c",35,"KWCAG를 만든 목적으로 옳은 것은?","웹 콘텐츠 저작자·개발자·설계자가 장애인 접근성을 준수한 콘텐츠를 쉽게 제작하도록 돕는다","특정 운영 체제에서만 접속하도록 제한한다","웹 서버의 처리 속도를 높인다","CSS 선택자 사용 규칙을 정한다",""],
+["c",35,"특정 운영 체제나 웹 브라우저에 상관없이 접속할 수 있도록 정부가 정한 최소한의 규약은?","전자정부 웹 표준 준수 지침","한국형 웹 콘텐츠 접근성 지침","W3C 표준","UI 지침","","r"],
+["c",36,"웹에서 사용되는 기술이나 규칙(HTML, CSS, JavaScript 등에 대한 규정)을 뜻하는 웹의 요소는?","웹 표준","웹 접근성","웹 호환성","UI 표준",""],
+["c",36,"어떠한 사용자(장애인, 노인 등), 어떠한 기술 환경에서도 전문적인 능력 없이 모든 정보에 접근할 수 있도록 보장하는 것은?","웹 접근성","웹 표준","웹 호환성","유용성",""],
+["c",36,"서비스 이용자 단말기의 하드웨어 및 소프트웨어 환경이 다른 경우에도 동등한 서비스를 제공하는 것은?","웹 호환성","웹 접근성","웹 표준","사용성",""],
+["c",36,"웹 호환성의 영어 표현은?","Cross Browsing","Web Accessibility","Web Standards","Multi Platform",""],
+["c",36,"웹 접근성의 영어 표현은?","Web Accessibility","Web Availability","Cross Browsing","Web Usability",""],
+["c",36,"웹 표준의 영어 표현은?","Web Standards","Web Specification","Web Consortium","Cross Browsing",""],
+["c",39,"텍스트가 아닌 이미지 등의 콘텐츠에 제공해야 하는 것은?","대체 텍스트","자막","수어","메타데이터","지침 이름도 ‘대체 텍스트’다."],
+["c",39,"‘멀티미디어 대체 수단’ 지침에서 제공해야 하는 것은?","자막, 대본 또는 수어","대체 텍스트","키보드 단축키","충분한 시간",""],
+["c",39,"‘콘텐츠는 키보드만으로도 사용할 수 있어야 한다’는 지침은?","입력장치 접근성","입력 도움","입력 방식","쉬운 내비게이션",""],
+["c",39,"‘입력 오류를 방지하거나 정정할 수 있어야 한다’는 지침은?","입력 도움","입력장치 접근성","입력 방식","예측 가능성",""],
+["c",39,"‘광과민성 발작 예방’ 지침의 내용은?","광과민성 발작을 일으킬 수 있는 콘텐츠를 제공하지 않아야 한다","콘텐츠를 읽고 사용하는 데 충분한 시간을 제공해야 한다","콘텐츠는 명확하게 전달되어야 한다","콘텐츠는 쉽게 내비게이션 할 수 있어야 한다",""],
+["c",39,"‘콘텐츠의 기능과 실행 결과는 예측이 가능해야 한다’는 지침은?","예측 가능성","가독성","명료성","입력 도움","","r"],
+["d",41,"웹 브라우저(클라이언트)로부터 HTTP 요청을 받아들이고 HTML 문서(웹 페이지)를 반환하는 것은?","웹 서버","클라이언트","DOM","W3C",""],
+["d",41,"네트워크를 통하여 다른 서버 시스템상의 컴퓨터에 원격 서비스에 접속할 수 있는 응용 프로그램이나 서비스는?","클라이언트","웹 서버","서버 프로그램","사이트 맵",""],
+["d",41,"대표적인 서버 프로그램이 아닌 것은?","크롬","Apache","IIS","nginx","크롬은 클라이언트(웹 브라우저)의 예다.","r"],
+["d",43,"웹 페이지가 HTML5 문서임을 의미하며, HTML5에는 반드시 표기해야 하는 것은?","<!DOCTYPE html>","<html>","<head>","<title>",""],
+["d",43,"HTML 문서의 시작과 끝을 의미하는 태그는?","<html>...</html>","<body>...</body>","<head>...</head>","<!DOCTYPE html>",""],
+["d",43,"스타일과 스크립트를 선언하는 부분은?","<head>...</head>","<body>...</body>","<title>...</title>","<html>...</html>",""],
+["d",43,"브라우저의 제목을 표시하는 태그는?","<title>...</title>","<head>...</head>","<header>...</header>","<body>...</body>",""],
+["d",43,"사용자에게 보여 주는 실제 내용이 구현되는 부분은?","<body>...</body>","<head>...</head>","<title>...</title>","<!DOCTYPE html>",""],
+["d",43,"HTML의 영어 원어는?","Hyper Text Markup Language","High Text Making Language","Hyper Transfer Markup Logic","Home Tool Markup Language","","r"],
+["d",44,"해당 페이지의 헤더 영역을 지정하고, 주로 로고·회사명·사이트 맵·로그인/회원가입 버튼·검색 버튼이 위치하는 레이아웃 태그는?","Header","Navigation","Aside","Footer",""],
+["d",44,"본문의 주요 내비게이션(메인 메뉴) 영역을 지정하는 레이아웃 태그는?","Navigation","Header","Section","Aside",""],
+["d",44,"해당 페이지의 콘텐츠 영역을 지정할 때 사용하는 레이아웃 태그는?","Section","Article","Aside","Footer",""],
+["d",44,"독립적인 콘텐츠 항목에 대한 영역을 지정하는 레이아웃 태그는?","Article","Section","Aside","Header",""],
+["d",44,"본문 내용 이외에 표현하고자 하는 기타 내용이 있을 경우에 쓰는 레이아웃 태그는?","Aside","Article","Footer","Navigation",""],
+["d",44,"본문 내용의 아래에 위치하며 주로 개인정보보호 정책, 회사 주소 등을 작성하는 레이아웃 태그는?","Footer","Header","Aside","Section",""],
+["d",43,"HTML 레이아웃 그림(그림 2-6)에서 Article이 들어 있는 영역은?","Section","Aside","Header","Footer","Section 안에 Article이 있고, Aside는 오른쪽에 따로 있다."],
+["d",44,"웹 페이지 전체의 일관성을 유지할 수 있도록 스타일을 미리 저장해 둔 시트는?","CSS","HTML","DOM","JavaScript",""],
+["d",44,"CSS의 원어는?","Cascading Style Sheets","Creative Style System","Computer Style Sheets","Cascading Script Syntax",""],
+["d",44,"HTML로만 작성할 때와 비교한 CSS의 장점은?","일부 스타일을 바꿀 때 전체 페이지를 한꺼번에 처리할 수 있어 간편하고 일관성을 유지할 수 있다","HTML 페이지의 요소에 자바스크립트로 접근할 수 있다","장애인의 웹 접근을 보장한다","웹 서버의 요청 수를 줄인다",""],
+["d",45,"해당 HTML 요소 모두에 스타일을 적용하는 선택자(기호 *)는?","공용 선택자","태그 선택자","클래스 선택자","아이디 선택자",""],
+["d",45,"지정한 태그에 대하여 스타일이 적용되는 선택자는?","태그 선택자","공용 선택자","클래스 선택자","아이디 선택자",""],
+["d",45,"특정 HTML 요소들을 그룹화하여 스타일을 지정하는 선택자의 표기는?",".클래스명 { }","#id명 { }","* { }","태그 { }","클래스 선택자 = Class Selector"],
+["d",45,"특정 ID를 부여하여 ID에 스타일을 지정하는 선택자의 표기는?","#id명 { }",".클래스명 { }","* { }","태그 { }","아이디 선택자 = ID Selector"],
+["d",45,"태그 선택자의 영어 표현은?","Type Selector","Universal Selector","Class Selector","ID Selector",""],
+["d",45,"공용 선택자(일반 선택자)의 영어 표현은?","Universal Selector","Type Selector","Class Selector","ID Selector",""],
+["d",48,".js 확장자를 갖는 외부 자바스크립트 파일을 HTML에 적용하는 방식의 장점은?","동일한 자바스크립트 코드를 여러 HTML 페이지에 적용할 수 있다","HTML 파일이 로딩될 때 한 번만 실행된다","CSS 없이 스타일을 지정할 수 있다","DOM을 만들지 않아도 된다",""],
+["d",48,"외부 파일 mainScript.js를 HTML 페이지에 적용하는 코드는?","<script src=\"mainScript.js\"><\/script>","<link href=\"mainScript.js\">","<script>mainScript.js<\/script>","<style src=\"mainScript.js\"></style>","그림 2-10에 노란 펜으로 표시된 줄이다."],
+["d",48,"사용자가 해당 요소를 클릭할 때 동작하는 이벤트는?","onclick","onchange","onload","onmouseover",""],
+["d",48,"마우스를 누를 때와 놓았을 때를 구분하여 동작하는 이벤트는?","onmousedown, onmouseup","onmouseover, onmouseout","onclick","onchange",""],
+["d",48,"마우스 포인터가 해당 요소의 위로 올라오거나 벗어날 때 구동하는 이벤트는?","onmouseover, onmouseout","onmousedown, onmouseup","onload","onclick",""],
+["d",48,"해당 요소의 입력 포커스를 다른 곳으로 이동할 때 구동하는 이벤트는?","onchange","onclick","onload","onmouseout","<input>, <select>, <textarea> 요소에서 지원한다."],
+["d",48,"해당 페이지와 그 페이지에 연결된 외부 내용들이 완전히 로딩되었을 때 구동하는 이벤트는?","onload","onchange","onclick","onmouseup","<body> 태그에서 사용된다."],
+["d",48,"자바스크립트에서 HTML 페이지의 요소에 접근하거나 변경할 수 있도록 하는 것은?","DOM","CSS","W3C","HTTP",""],
+["d",48,"DOM의 원어는?","Document Object Model","Data Object Management","Document Oriented Markup","Dynamic Object Model",""],
+["d",48,"웹 브라우저가 DOM을 만드는 때와 그 형태로 옳은 것은?","웹 페이지가 로딩될 때 만들고, 요소들을 계층 구조 형태로 나열한다","사용자가 클릭할 때 만들고, 요소들을 표 형태로 나열한다","서버가 요청을 받을 때 만들고, 요소들을 목록 형태로 나열한다","CSS를 적용한 뒤 만들고, 요소들을 격자 형태로 나열한다",""],
+["e",67,"사용성 테스트의 주의 사항으로, 사용성에만 치중하면 생길 수 있는 문제는?","고객의 감성적인 측면에 그칠 수 있다","기능 테스트에만 치중하게 된다","테스트 비용이 크게 줄어든다","개발자의 관점이 강해진다",""],
+["e",67,"사용성 테스트를 할 때 누락이 발생하지 않도록 주의해야 하는 것은?","기본적인 기능 테스트","감성 평가","디자인 평가","결과 보고서 작성",""],
+["e",67,"좋은 품질 보장을 위해 사용성 테스트 참여 인원에게 필요한 환경은?","자율적으로 테스트할 수 있는 환경","진행자가 단계마다 지시하는 환경","개발자만 참여하는 환경","시간 제한이 매우 짧은 환경",""],
+["e",67,"사용성 테스트를 할 때 제공되어야 하는 것은?","자세한 기능 설명, 구현 방법","정답 시나리오","소스 코드 전체","이전 결과 보고서",""],
+["e",67,"사용성 테스트가 오랜 시간 진행될 경우 해야 할 일은?","중간에 어떤 사유에서 지연되는지 체크한다","즉시 테스트를 중단한다","참가자를 모두 교체한다","기능 설명을 생략한다",""],
+["e",68,"사용성 테스트 과정의 순서로 옳은 것은?","계획 수립 → 테스트 설계 → 테스트 실행 → 결과 보고서 작성","테스트 설계 → 계획 수립 → 테스트 실행 → 결과 보고서 작성","계획 수립 → 테스트 실행 → 테스트 설계 → 결과 보고서 작성","테스트 설계 → 테스트 실행 → 계획 수립 → 결과 보고서 작성",""],
+["e",68,"사용성 테스트 과정에서 목적, 평가 내용, 사용 환경, 사용자 등을 분석하는 단계는?","계획 수립","테스트 설계","테스트 실행","결과 보고서 작성",""],
+["e",68,"사용성 테스트 과정에서 진행 절차 작성, 테스트 참가자 결정을 하는 단계는?","테스트 설계","계획 수립","테스트 실행","결과 보고서 작성",""],
+["e",68,"평가에 사용된 데이터를 분류·분석하고 결과를 통해 문제점을 분석하는 단계는?","결과 보고서 작성","테스트 실행","테스트 설계","계획 수립",""],
+["e",68,"어떤 실행 환경에서 어떤 입력값들을 부여하여 원하는 결과가 정확히 나오는지 판단할 수 있도록 작성하는 것은?","테스트 케이스","유스케이스","와이어프레임","결과 보고서",""],
+["e",74,"호환성 테스트 예시가 아닌 것은?","설명을 위한 이미지에 alt 속성을 사용하고 있는가?","최근의 브라우저와 구형 브라우저에서 작동하는가?","텍스트 브라우저에서도 동작하는가?","CSS를 끄거나 지원하지 않아도 내용에 접근이 가능한가?","alt 속성 확인은 웹 접근성 테스트 예시다."],
+["e",74,"호환성 테스트 예시로 옳은 것은?","이미지를 끄거나 지원하지 않아도 내용에 접근이 가능한가?","바로가기 메뉴를 제공하는가?","색상의 밝기와 대비가 충분한가?","모든 링크가 설명적인가?","나머지 셋은 웹 접근성 테스트 예시다."],
+["e",74,"호환성 테스트 예시에 포함된 것은?","브라우저 창 크기의 범위 안에서 사이트가 잘 작동하는가?","폰트 크기를 키웠을 때 레이아웃이 깨지는 곳이 있는가?","접근하기 쉬운 폼을 사용하는가?","드롭다운 메뉴에 지체된 응답이 있지는 않은가?",""],
+["e",75,"UI 테스트는 누구의 관점에서 진행해야 하나?","사용자의 관점","개발자의 관점","디자이너의 관점","운영자의 관점","이를 위해 객관성을 갖는 테스트 참가자를 선정해야 한다."]
+];
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const load=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k));return v??d}catch(e){return d}};
+const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+const sheet=document.getElementById("sheet");
+let prefs=load("scq-prefs",{scope:"all",count:20});
+let R=null;
+const pool=s=>Q.map((q,i)=>i).filter(i=>s==="all"||Q[i][0]===s);
+function setup(){
+  document.getElementById("scopes").innerHTML=["all","a","b","c","d","e"].map(s=>`<button type="button" class="chip" data-scope="${s}" aria-pressed="${prefs.scope===s}">${SHORT[s]}<span class="n">${pool(s).length}</span></button>`).join("");
+  document.getElementById("counts").innerHTML=[10,20,0].map(c=>`<button type="button" class="chip" data-count="${c}" aria-pressed="${prefs.count===c}">${c?c+"문제":"전체"}</button>`).join("");
+}
+function start(ids){
+  const list=ids||shuffle(pool(prefs.scope)).slice(0,prefs.count||undefined);
+  R={list,i:0,picks:[],orders:list.map(()=>shuffle([0,1,2,3])),retry:!!ids};
+  show();
+}
+function bubbles(){
+  return `<div class="omr" aria-hidden="true">${R.list.map((_,k)=>{const p=R.picks[k];const c=p===undefined?(k===R.i?"cur":""):(p===0?"ok":"bad");return `<span class="${c}">${k+1}</span>`}).join("")}</div>`;
+}
+function show(){
+  const k=R.i,q=Q[R.list[k]],ord=R.orders[k],p=R.picks[k],done=p!==undefined;
+  const right=R.picks.filter(x=>x===0).length,wrong=R.picks.filter(x=>x!==undefined&&x!==0).length;
+  const opts=ord.map((o,n)=>{
+    let cls="opt",tag="";
+    if(done){if(o===0){cls+=" right";tag="정답"}if(o===p){cls+=" pick";if(o!==0){cls+=" wrong";tag="내 답"}}}
+    return `<li><button type="button" class="${cls}" data-o="${o}" ${done?"disabled":""}><span class="bub">${n+1}</span><span class="tx">${esc(q[3+o])}</span>${tag?`<span class="tagr">${tag}</span>`:""}</button></li>`;
+  }).join("");
+  const exp=done?`<div class="exp"><span class="v ${p===0?"ok":"bad"}">${p===0?"맞았어요":"틀렸어요. 정답은 "+esc(q[3])}</span>${q[7]?`<p>${esc(q[7])}</p>`:""}<span class="src">출처: 화면 구현 ${q[1]}쪽 (${DOCS[q[0]]})${q[8]==="r"?" · 형광펜 밖 관련 용어":""}</span></div>`:"";
+  sheet.innerHTML=bubbles()+
+    `<div class="meta"><span><b>${k+1}</b> / ${R.list.length}번${R.retry?" · 틀린 문제 다시 풀기":""}</span><span>${DOCS[q[0]]}${q[8]==="r"?" · 형광펜 밖 관련 용어":""}</span></div>`+
+    `<h2 class="q" tabindex="-1">${esc(q[2])}</h2><ol class="opts">${opts}</ol>${exp}`+
+    `<div class="foot"><span class="tally">맞힘 ${right} · 틀림 ${wrong}</span><button type="button" class="btn" id="next" ${done?"":"disabled"}>${k+1<R.list.length?"다음 문제":"결과 보기"}</button></div>`;
+}
+function pick(o){
+  if(!R||R.picks[R.i]!==undefined)return;
+  R.picks[R.i]=o;show();
+  const n=document.getElementById("next");if(n)n.focus({preventScroll:true});
+}
+function next(){
+  if(!R||R.picks[R.i]===undefined)return;
+  if(R.i+1<R.list.length){R.i++;show();const t=sheet.getBoundingClientRect().top;if(t<0)sheet.scrollIntoView({block:"start"});sheet.querySelector(".q").focus({preventScroll:true})}
+  else result();
+}
+function result(){
+  const n=R.list.length,right=R.picks.filter(x=>x===0).length,pct=Math.round(right/n*100);
+  const key=(R.retry?"retry":prefs.scope)+"-"+(prefs.count||"all");
+  const best=load("scq-best",{});let bestLine="";
+  if(!R.retry){const b=best[key];if(b===undefined||pct>b){best[key]=pct;save("scq-best",best);bestLine=b===undefined?"이 범위의 첫 기록이에요.":`최고 기록을 넘었어요. 이전 최고 ${b}점`}else bestLine=`이 범위 최고 기록 ${b}점`}
+  const by={};R.list.forEach((qi,k)=>{const d=Q[qi][0];by[d]=by[d]||[0,0];by[d][1]++;if(R.picks[k]===0)by[d][0]++});
+  const bars=Object.keys(by).length>1?`<h2 class="sec">단원별 점수</h2><div class="bars">${["a","b","c","d","e"].filter(d=>by[d]).map(d=>`<div class="bar"><span>${SHORT[d]}</span><span class="tr"><i style="width:${Math.round(by[d][0]/by[d][1]*100)}%"></i></span><span class="v">${by[d][0]}/${by[d][1]}</span></div>`).join("")}</div>`:"";
+  const wrongIds=R.list.filter((_,k)=>R.picks[k]!==0);
+  const wl=wrongIds.length?`<h2 class="sec">틀린 문제 ${wrongIds.length}개</h2><ul class="wl">${R.list.map((qi,k)=>{if(R.picks[k]===0)return"";const q=Q[qi];return `<li><span class="wq">${esc(q[2])}</span><span>내 답: <span class="mine">${esc(q[3+R.picks[k]])}</span></span><span class="ans">정답: <span>${esc(q[3])}</span></span><span class="src">${q[1]}쪽 · ${DOCS[q[0]]}</span></li>`}).join("")}</ul>`:`<p>모두 맞혔어요.</p>`;
+  sheet.innerHTML=bubbles()+`<div class="score"><span class="big">${right} / ${n}</span><span class="pct">${pct}점</span>${bestLine?`<span class="best">${bestLine}</span>`:""}</div>`+bars+wl+
+    `<div class="acts">${wrongIds.length?`<button type="button" class="btn" id="retry">틀린 문제만 다시 풀기</button>`:""}<button type="button" class="btn ${wrongIds.length?"ghost":""}" id="again">새로 섞어서 다시 풀기</button></div>`;
+  R.wrong=wrongIds;R.i=n;
+  const f=document.getElementById(wrongIds.length?"retry":"again");if(f)f.focus({preventScroll:true});
+  if(sheet.getBoundingClientRect().top<0)sheet.scrollIntoView({block:"start"});
+}
+document.querySelector(".setup").addEventListener("click",e=>{
+  const b=e.target.closest(".chip");if(!b)return;
+  if(b.dataset.scope)prefs.scope=b.dataset.scope;
+  if(b.dataset.count!==undefined)prefs.count=+b.dataset.count;
+  save("scq-prefs",prefs);setup();start();
+});
+sheet.addEventListener("click",e=>{
+  const o=e.target.closest(".opt");if(o&&!o.disabled){pick(+o.dataset.o);return}
+  const t=e.target.closest("button");if(!t)return;
+  if(t.id==="next")next();
+  else if(t.id==="retry")start(shuffle(R.wrong));
+  else if(t.id==="again")start();
+});
+document.addEventListener("keydown",e=>{
+  if(e.ctrlKey||e.metaKey||e.altKey||!R||R.i>=R.list.length)return;
+  if(/^[1-4]$/.test(e.key)&&R.picks[R.i]===undefined){e.preventDefault();pick(R.orders[R.i][+e.key-1])}
+  else if((e.key==="Enter"||e.key==="ArrowRight")&&R.picks[R.i]!==undefined&&!(e.target.closest&&e.target.closest("#next"))){e.preventDefault();next()}
+});
+if(!["all","a","b","c","d","e"].includes(prefs.scope))prefs.scope="all";
+if(![10,20,0].includes(prefs.count))prefs.count=20;
+setup();start();
+}
+</script>
+</body>
+</html>

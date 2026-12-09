@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>화면 구현 형광펜 노트</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@500;700&family=Noto+Sans+KR:wght@400;500;700&family=JetBrains+Mono:wght@500&display=swap">
+<style>
+/* Layout: 학습지 색인. 단원 탭 + 쪽별 묶음, 용어엔 형광펜 자국, 펜 괄호는 파란 세로줄, 관련 용어는 점선 칸 */
+:root{
+  --bg:#f7f7f3; --paper:#ffffff; --ink:#1d2321; --muted:#5d6762; --line:#e2e3dc;
+  --marker:#fff066; --marker-ink:#1d2321; --accent:#2f6b57; --chip:#eef1ec;
+  --pen:#1f5ad8;
+  --f-head:"IBM Plex Sans KR","Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif;
+  --f-body:"Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif;
+  --f-mono:"JetBrains Mono",ui-monospace,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#141816; --paper:#1c211f; --ink:#e8ebe7; --muted:#9aa59f; --line:#2c3330;
+  --marker:#6b6420; --marker-ink:#fff8c2; --accent:#7cc4a8; --chip:#232a27;
+  --pen:#8ab4ff; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#141816; --paper:#1c211f; --ink:#e8ebe7; --muted:#9aa59f; --line:#2c3330;
+  --marker:#6b6420; --marker-ink:#fff8c2; --accent:#7cc4a8; --chip:#232a27;
+  --pen:#8ab4ff; color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:15px;line-height:1.65;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0 64px}
+.wrap{max-width:880px;margin:0 auto}
+header.top{padding-block:40px 20px}
+h1{font-family:var(--f-head);font-size:1.9rem;line-height:1.25;margin:0 0 8px;text-wrap:balance}
+h1 .mk{background:linear-gradient(transparent 55%,var(--marker) 55%);color:inherit;padding:0 2px}
+.sub{color:var(--muted);margin:0;max-width:64ch}
+.sub a{color:var(--ink);font-weight:500;text-underline-offset:3px;white-space:nowrap}
+.bar{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);padding-block:12px;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:10px}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--bg)}
+.tabs{display:flex;gap:6px;flex-wrap:wrap}
+.tab{font:500 0.88rem var(--f-body);border:1px solid var(--line);background:var(--paper);color:var(--ink);padding:6px 12px;border-radius:999px;cursor:pointer}
+.tab[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.tab .n{font-family:var(--f-mono);font-size:0.75rem;opacity:.7;margin-left:4px}
+.tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+#q{flex:1 1 220px;min-width:0;font:inherit;padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:var(--paper);color:var(--ink)}
+.toggle{font:500 0.88rem var(--f-body);padding:8px 12px;border-radius:8px;border:1px solid var(--line);background:var(--paper);color:var(--ink);cursor:pointer}
+.toggle[aria-pressed="true"]{border-color:var(--accent);color:var(--accent)}
+button:focus-visible,input:focus-visible,.def:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.doc{margin-top:36px}
+.doc>h2{font-family:var(--f-head);font-size:1.3rem;margin:0 0 4px}
+.doc>.meta{color:var(--muted);font-size:0.85rem;margin:0 0 16px}
+.page{display:grid;grid-template-columns:64px 1fr;gap:4px 16px;padding-block:16px;border-top:1px solid var(--line)}
+.pno{font-family:var(--f-mono);font-size:0.8rem;color:var(--muted);padding-top:3px}
+.pno b{display:block;font-size:1.05rem;color:var(--ink)}
+.page-body{min-width:0;display:flex;flex-direction:column;gap:10px}
+.penb .page-body{border-left:3px solid var(--pen);padding-left:14px}
+.topic{font-family:var(--f-head);font-weight:700;font-size:1rem;margin:0}
+.topic .en{display:inline;margin-left:6px}
+.pentag{font:500 0.72rem var(--f-body);color:var(--pen);border:1px solid var(--pen);border-radius:999px;padding:1px 8px;margin-left:8px;vertical-align:2px;white-space:nowrap}
+dl{margin:0;display:flex;flex-direction:column;gap:10px}
+.row{display:grid;grid-template-columns:minmax(120px,200px) 1fr;gap:4px 14px}
+dt{font-weight:700}
+dt .t{background:linear-gradient(transparent 50%,var(--marker) 50%);color:var(--marker-ink);padding:0 2px;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+.en{display:block;font:500 0.76rem/1.4 var(--f-mono);color:var(--muted);margin-top:2px;letter-spacing:0}
+dd{margin:0;min-width:0}
+.note{margin:0}
+.note::before{content:"▸ ";color:var(--accent)}
+.fill{color:var(--muted)}
+code{font-family:var(--f-mono);font-size:0.86em;background:var(--chip);padding:1px 5px;border-radius:4px;white-space:nowrap}
+.rel{border:1px dashed var(--muted);border-radius:10px;padding:10px 14px 12px;display:flex;flex-direction:column;gap:8px}
+.rel-h{margin:0;font-size:0.78rem;font-weight:700;color:var(--muted);letter-spacing:.02em}
+.rel dt .t{background:none;color:var(--ink);padding:0}
+.rel dd{color:var(--ink)}
+.norel .rel{display:none}
+.hide .def{color:transparent;background:var(--chip);border-radius:4px;cursor:pointer;user-select:none}
+.hide .def *{visibility:hidden}
+.hide .def.show{color:inherit;background:none;cursor:auto;user-select:auto}
+.hide .def.show *{visibility:visible}
+u.pen{text-decoration:underline;text-decoration-color:var(--pen);text-decoration-thickness:2px;text-underline-offset:3px;text-decoration-skip-ink:none}
+.legend{display:flex;gap:8px 16px;flex-wrap:wrap;font-size:0.85rem;color:var(--muted);margin:10px 0 0;padding:0;list-style:none}
+.legend .k{color:var(--ink)}
+.legend .hl{background:linear-gradient(transparent 50%,var(--marker) 50%);color:var(--marker-ink);padding:0 2px}
+.legend .br{border-left:3px solid var(--pen);padding-left:6px}
+.legend .dash{border:1px dashed var(--muted);border-radius:6px;padding:0 6px}
+.empty{color:var(--muted);padding:32px 0;text-align:center}
+footer{margin-top:48px;color:var(--muted);font-size:0.82rem;display:flex;flex-direction:column;gap:4px}
+footer p{margin:0}
+@media (max-width:560px){
+  h1{font-size:1.5rem}
+  .page{grid-template-columns:1fr}
+  .pno b{display:inline;margin-right:6px}
+  .row{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <h1><span class="mk">화면 구현</span> 형광펜 노트</h1>
+    <p class="sub">화면 구현 학습모듈(LM2001020225)에서 형광펜과 펜으로 표시한 내용을 쪽 순서대로 정리했어요. 쪽 번호는 PDF 뷰어 기준이에요. <a href="./">퀴즈 풀기</a></p>
+    <ul class="legend">
+      <li><span class="k hl">용어</span> 형광펜</li>
+      <li><u class="pen k">밑줄</u> 파란 펜 밑줄</li>
+      <li><span class="k br">묶음</span> 파란 펜 괄호</li>
+      <li><span class="k dash">관련 용어</span> 형광펜 밖, 바로 옆 내용</li>
+      <li><span class="k fill">[대괄호]</span> 형광펜 밖 원문으로 이은 말</li>
+    </ul>
+  </header>
+  <div class="bar">
+    <div class="tabs" id="tabs" role="group" aria-label="단원 선택"></div>
+    <div class="tools">
+      <input id="q" type="search" placeholder="용어, 영어, 내용 검색 (예: Cross Browsing, 선택자)" aria-label="검색">
+      <button class="toggle" id="hideBtn" aria-pressed="false" type="button">뜻 가리기</button>
+      <button class="toggle" id="relBtn" aria-pressed="true" type="button">관련 용어 보기</button>
+    </div>
+  </div>
+  <main id="out"></main>
+  <footer>
+    <p>영어 표기는 교재 본문에서 그 용어 바로 옆에 적힌 것만 넣었어요.</p>
+    <p>원문 오타 <code>&lt;/titlel&gt;</code>은 <code>&lt;/title&gt;</code>로 바로잡았어요.</p>
+    <p>뜻 가리기를 켜면 설명이 가려지고, 가려진 칸을 누르면 하나씩 보여요.</p>
+  </footer>
+</div>
+
+<script>
+// 항목: [용어, 뜻, 영어]   rel: 형광펜 밖 관련 용어   pen: 파란 펜 괄호   __밑줄__  `코드`  [이은 말]
+const SECS=[
+{id:"a",no:"1-1",title:"UI 설계 내용 확인",learn:"학습 1 · UI 설계 확인하기",pages:[
+ {p:16,topic:"UI의 종류",pen:true,
+  items:[["CLI (명령어 라인 인터페이스)","사용자와 시스템이 상호작용을 하는 방식으로 명령과 출력이 텍스트 형태로 표현된다.","Command Line Interface"],
+         ["GUI (그래픽 유저 인터페이스)","사용자가 컴퓨터의 자원을 사용할 수 있도록 구성 요소들이 그래픽 형태로 표현된다.","Graphical User Interface"],
+         ["NUI (자연어 유저 인터페이스)","몸짓, 말소리만으로도 IT 기기를 사용할 수 있는 사용자 인터페이스이다.","Natural User Interface"]],
+  rel:[["UI","사용자가 하드웨어나 시스템에 연결되는 과정에서 사용자의 편리성과 가독성을 높여 주기 위한 것","User Interface"]]},
+ {p:16,topic:"UI 표준 및 지침",
+  items:[["UI 표준","시스템 전반에 걸쳐 모든 UI에 공통적으로 적용되는 내용을 의미[하며, 화면 구성 내용이나 화면 이동 등이 포함된다.]"],
+         ["UI 지침","UI 개발 과정에서 UI 요구사항이나 구현 제약사항 등 지켜져야 할 공통의 조건[을 의미한다.]"]]},
+ {p:17,topic:"제약사항",en:"Constraints Requirements",
+  items:[["기술 제약사항","[__개발과 관련된 정책이나 업무 규칙, 특정 소프트웨어나 프로그램의 사용, 데이터 사용과 관련된 제약__ 등]","Technical constraints"],
+         ["표준 적합 제약사항","[개발할 때 __적용할 업무 영역의 표준이나 법규__]","Standard compliance constraints"]],
+  rel:[["제약사항","시스템을 설계하거나 구현할 때 관련되는 기술이나 표준, 규정들을 의미한다.","Constraints Requirements"]]},
+ {p:17,topic:"UI 개발 도구 분류 — 화면 설계",
+  items:[["와이어프레임","기획 단계에서 페이지 레이아웃이나 화면 이동, [구성 요소에 대한 내용을 기술한 문서]","Wireframe"],
+         ["스토리보드","와이어프레임의 내용에 디스크립션 등을 포함한 설계 문서","Storyboard"],
+         ["목업","[설계 단계에서] 실제 화면과 같은 형태의 모형","Mockup"]],
+  rel:[["프로토타입","인터랙션(Interaction, 상호작용)이 포함되어 테스트가 가능한 형태","Prototype"],
+       ["UI 설계서","웹사이트의 페이지 구성 요소를 기록한 설계도. 정적인 화면 형태로 와이어프레임이나 목업 등을 이용하여 작성한다."]]}
+]},
+{id:"b",no:"1-2",title:"UI 메뉴 구조 확인",learn:"학습 1 · UI 설계 확인하기",pages:[
+ {p:23,topic:"사용성과 유용성",
+  items:[["사용성","사용성은 사용자가 업무를 __쉽고 편리하게 수행하는 것에__ 의미를 둔다.","Usability"],
+         ["유용성","사용자가 업무를 수행하는 데 있어 얼마나 __정확하게 수행할 수 있는지를__ 나타내는 것이[다.]","Usefulness"]],
+  rel:[["사용성 (ISO 9241-11)","특정한 목적을 성취하고자 하는 특정 사용자들에 의해 제품이 사용될 때, 특정한 맥락의 사용에서의 효과성, 효율성, 만족도에 관한 것"]]},
+ {p:23,topic:"내비게이션",en:"Navigation",
+  items:[["내비게이션","사용자가 사이트에서 원하는 정보를 찾도록 안내하는 것이다. 사이트 맵(사이트 구조)과 관계가 있고 [설계나 구현할 때 사용자가 중심이 되어야 한다.] 내비게이션은 메뉴, 버튼, 링크 등으로 구성되[며, 이들 구성 요소는 모든 페이지에서 일관성을 지켜 사용자가 혼동되지 않도록 한다.]","Navigation"]],
+  rel:[["정보 구조","사이트를 구성하는 처리 내용이나 메뉴의 구조를 표현해 사이트의 구조를 파악할 수 있도록 하는 것으로 사이트 맵이라고도 한다. 계층적 구조, 계열 구조, 그리드 구조, 네트워크 구조 등으로 나뉜다.","Information Architecture"],
+       ["유스케이스","사용자 측면에서의 요구사항으로, 사용자가 원하는 목표를 위하여 시스템에서 수행해야 하는 내용을 기술한다.","Use Case"]]},
+ {p:24,topic:"유스케이스 명세서에 포함되는 내용 예시 — 흐름(시나리오)",
+  items:[["기본 흐름","오류가 없는 정상적인 흐름을 기록"],
+         ["대안 흐름","정상적인 기본 흐름에서 벗어나는 예외의 경우 기록"]],
+  rel:[["개요","유스케이스의 전체적인 개요가 되는 내용 기술"],
+       ["관련 액터","유스케이스 실행의 주인공(예. 학생 또는 교수 등)"],
+       ["우선순위","해당 유스케이스의 중요도를 표시"],
+       ["실행 전 조건","해당 유스케이스가 실행되기 전에 갖추어야 할 조건을 기록"],
+       ["실행 후 조건","해당 유스케이스가 실행된 후 결과로 나타나야 하는 조건"],
+       ["기타 요구사항","기본으로 표기된 내용 이외의 요구사항 기록"]]},
+ {p:30,topic:"유스케이스(사이트 로그인하기) 예시",pen:true,
+  items:[["기본 흐름","1. 학생은 메인 화면에서 ‘로그인’을 선택한다.\n2. 시스템은 로그인 화면을 보여준다.\n3. 학생은 로그인 메인 화면에서 자신의 아이디와 비밀번호를 입력하고 ‘로그인’을 선택한다.\n4. 시스템은 아이디와 비밀번호가 회원 정보 목록에 있는지 확인한다.\n5. 학생의 아이디가 정보 목록에 있는 경우 로그인 상태로 전환한다.\n6. 로그인 메뉴는 ‘로그아웃’으로 변경한다.\n7. 학생이 로그아웃을 선택하기 전까지 로그인 상태를 유지한다."],
+         ["대안 흐름 (4-1. 학생의 아이디가 회원 목록에 없을 경우)","1. 시스템은 로그인 불가 메시지를 발생한다.\n2. 회원가입 화면을 표시한다.\n3. 학생이 가입에 필요한 정보를 입력하고 가입을 선택한다.\n4. 시스템은 학생 정보 목록에서 학생의 인적 사항을 확인한다.\n5. 학생의 인적 사항이 있는 경우 가입 인증 절차를 거쳐 회원 정보 목록에 자료를 추가한다.\n6. 학생의 인적 사항이 학교의 재학생이 아닌 경우 가입 거절 메시지를 나타낸다."]],
+  rel:[["관련 액터 / 선행 조건","학생 / 재학생 정보 목록이 있는 상태"],
+       ["기타 요구사항","성능: 일반적인 네트워크 로드하에서 10회 중 7회 이상이 3초 내에 로그인 상태로 전환되어야 한다."]]}
+]},
+{id:"c",no:"2-1",title:"UI 설계 구현",learn:"학습 2 · UI 구현하기",pages:[
+ {p:35,topic:"웹 표준 관련 기관과 지침",
+  items:[["W3C","월드 와이드 웹을 위한 표준을 개발하고 장려하는 국제적인 컨소시엄 조직","World Wide Web Consortium"]]},
+ {p:35,topic:"한국형 웹 콘텐츠 접근성 지침 (KWCAG)",en:"Korean Web Content Accessibility Guidelines",pen:true,
+  items:[["목적과 정의","1. 장애인이 비장애인과 동등하게 웹 콘텐츠에 접근할 수 있도록 웹 콘텐츠를 제작하는 방법[에 관하여 기술한 것이다.]\n2. 웹 콘텐츠 저작자 및 개발자, 웹사이트 설계자 등이 장애인 접근성을 준수하여 콘텐츠를 쉽게 제작할 수 있도록 돕는 지침[들을 제공하는 것이 목적이다.]"],
+         ["만들어진 배경","3. [기존의] 인터넷 웹 콘텐츠 접근성 지침[(KICS.OT-10.0003, 2005)에] 해외 웹 관련 표준 및 기술 동향을 최대한 반영하여 개정한 것이[다.]\n4. [해외의] 웹 콘텐츠 접근성 가이드라인 2.0([WCAG 2.0])을 국내 실정에 맞게 반영한 것이[다.]","Web Content Accessibility Guidelines 2.0"]],
+  rel:[["전자정부 웹 표준 준수 지침","전자정부 웹사이트 이용자가 특정 운영 체제나 웹 브라우저에 상관없이 접속할 수 있도록, 정부에서 전자정부 시스템 구축 시 반영해야 하는 최소한의 규약"]]},
+ {p:36,topic:"웹의 3요소",
+  items:[["웹 표준","웹에서 사용되는 기술이나 규칙을 의미하[며 웹사이트를 작성할 때 이용하는 HTML, CSS, JavaScript 등에 대한 규정과 다른 기종이나 다른 플랫폼에서도 웹페이지가 구현되도록 제작하는 기법 등을 포함한다.]","Web Standards"],
+         ["웹 접근성","어떠한 사용자(장애인, 노인 등), 어떠한 기술 환경에서도 사용자가 전문적인 능력 없이 웹사이트에서 제공하는 모든 정보에 접근할 수 있도록 보장하는 것","Web Accessibility"],
+         ["웹 호환성","서비스 이용자 단말기의 하드웨어 및 소프트웨어 환경이 다른 경우에도 동등한 서비스를 제공하는 것","Cross Browsing"]]},
+ {p:39,topic:"웹 콘텐츠 접근성(사용성) 지침 준수를 위한 고려 사항",
+  items:[["대체 텍스트","텍스트가 아닌 이미지 등의 콘텐츠에는 대체 텍스트를 제공해야 한다."],
+         ["멀티미디어 대체 수단","멀티미디어 콘텐츠에는 자막, 대본 또는 수어를 제공해야 한다."],
+         ["입력장치 접근성","콘텐츠는 키보드만으로도 사용할 수 있어야 한다."],
+         ["광과민성 발작 예방","광과민성 발작을 일으킬 수 있는 콘텐츠를 제공하지 않아야 한다."],
+         ["입력 도움","입력 오류를 방지하거나 정정할 수 있어야 한다."]],
+  rel:[["적응성","콘텐츠는 이해하기 쉬워야 한다."],
+       ["명료성","콘텐츠는 명확하게 전달되어야 한다."],
+       ["충분한 시간 제공","콘텐츠를 읽고 사용하는 데 충분한 시간을 제공해야 한다."],
+       ["쉬운 내비게이션","콘텐츠는 쉽게 내비게이션 할 수 있어야 한다."],
+       ["입력 방식","단일 포인터 입력 지원, 포인터 입력 취소가 가능해야 한다."],
+       ["가독성","콘텐츠는 읽고 이해하기에 쉬워야 한다."],
+       ["예측 가능성","콘텐츠의 기능과 실행 결과는 예측이 가능해야 한다."],
+       ["문법 준수","웹 콘텐츠는 마크업 언어의 문법을 준수해야 한다.","Markup Language"],
+       ["접근성","웹 애플리케이션은 접근성이 있어야 한다."]]}
+]},
+{id:"d",no:"2-2",title:"UI 제어 구현",learn:"학습 2 · UI 구현하기",pages:[
+ {p:41,topic:"서버와 클라이언트",en:"Server · Client",
+  items:[["웹 서버","웹 브라우저(클라이언트)로부터 HTTP 요청을 받아들이고, HTML 문서(웹 페이지)를 반환한다."],
+         ["클라이언트","네트워크를 통하여 다른 서버 시스템상의 컴퓨터에 원격 서비스에 접속할 수 있는 응용 프로그램이나 서비스","Client"]],
+  rel:[["서버","클라이언트에게 네트워크를 통해 정보나 서비스를 제공하는 컴퓨터 또는 프로그램. 대표적인 서버 프로그램은 Apache, IIS, nginx, GWS","Server"],
+       ["클라이언트의 기능 (42쪽)","웹 브라우저에 URL을 입력하여 그 URL에 해당하는 웹 서버로 웹 페이지에 대한 요청을 전달한다. 대표적인 종류는 파이어폭스, 크롬, IE"]]},
+ {p:43,topic:"HTML의 기본 태그",
+  items:[["`<!DOCTYPE html>`","웹 페이지가 HTML5 문서임을 의미. HTML5에는 반드시 표기해야 함"],
+         ["`<html>...</html>`","HTML 문서의 시작과 끝을 의미"],
+         ["`<head>...</head>`","스타일과 스크립트를 선언하는 부분"],
+         ["`<title>...</title>`","브라우저의 제목 표시"],
+         ["`<body>...</body>`","사용자에게 보여 주는 실제 내용이 구현되는 부분"]],
+  rel:[["HTML (42쪽)","마크업 언어로서 웹 페이지를 표현하는 언어","Hyper Text Markup Language"]]},
+ {p:43,topic:"그림 2-6 HTML 레이아웃 관련 태그 위치",pen:true,
+  notes:["위에서부터 Header → Navigation → Section(안에 Article 여러 개)과 오른쪽 Aside → Footer 순서로 놓여요. (그림 전체에 파란 펜 괄호)"]},
+ {p:44,topic:"HTML의 레이아웃 관련 태그",
+  items:[["Header","해당 페이지의 헤더 영역을 지정[하고 주로] 로고나 회사명, 사이트 맵, 로그인/회원가입 버튼, 검색 버튼 등이 위치한[다.]"],
+         ["Navigation","본문의 주요 내비게이션(메인 메뉴) 영역을 지정[한다.]"],
+         ["Section","해당 페이지의 콘텐츠 영역을 지정할 때 사용하[며, 헤더·푸터 태그와 비교해서 영역을 구분 지정할 때 사용한다.]"],
+         ["Article","독립적인 콘텐츠 항목에 대한 영역을 지정[할 때 사용한다.]"],
+         ["Aside","본문 내용 이외에 표현하고자 하는 기타 내용이 있을 경우에 [영역을 지정하거나 서브 메뉴를 표시하고자 할 때 사용한다.]"],
+         ["Footer","본문 내용의 아래에 위치하도록 지정[하며 주로] 개인정보보호 정책, 회사 주소 등을 작성한[다.]"]]},
+ {p:44,topic:"CSS",en:"Cascading Style Sheets",
+  items:[["CSS","웹 페이지 전체의 일관성을 유지할 수 있도록 스타일을 미리 저장해 둔 시트를 의미한다. [웹 페이지를] HTML로만 작성할 경우에는 스타일 변경에 제약이 있으나, 스타일을 미리 저장해 두고 일부 내용의 스타일을 변경할 때 전체 페이지의 내용을 한꺼번에 처리할 수 있어 간편하고 페이지의 일관성을 유지할 수 있다.","Cascading Style Sheets"]],
+  rel:[["선택자","스타일을 적용하기 위한 대상. HTML 요소를 사용할 수도 있고 ID나 Class 형태로 정의할 수도 있다. 스타일은 ‘속성 : 값’ 형태로 지정한다.","Selector"]]},
+ {p:45,topic:"CSS 선택자",
+  items:[["공용 선택자","`* { }` [HTML 요소를 선택자로 하여 스타일을 적용하며, 이 경우] 해당 HTML 요소 모두[에 스타일이 적용된다.]","Universal Selector (일반 선택자)"],
+         ["태그 선택자","`태그 { }` 지정한 태그에 [대하여 스타일이 적용된다.]","Type Selector"],
+         ["클래스 선택자","`.클래스명 { }` 특정 HTML 요소들을 그룹화하여 스타일을 지정[하는 것이 가능하다.]","Class Selector"],
+         ["아이디 선택자","`#id명 { }` 특정 ID를 부여하여 ID에 스타일을 지정[할 수 있다.]","ID Selector"]]},
+ {p:48,topic:"외부 자바스크립트 파일 적용",
+  notes:[".js 확장자를 갖는 별도의 외부 자바스크립트 코드 파일을 생성하고, 이를 HTML 페이지에 적용할 수 있다. [이 방식의] 장점은 동일한 자바스크립트 코드를 여러 HTML 페이지에 적용할 수 있다는 것이[다.]",
+         "그림 2-10에 노란 펜: `<script src=\"mainScript.js\"><\/script>`"],
+  rel:[["자바스크립트 (46쪽)","객체지향의 프로그래밍 언어로서 웹 브라우저에서 주로 사용된다. 웹 페이지에서 발생하는 사용자 이벤트에 대한 처리가 가능하다.","JavaScript"],
+       ["자바스크립트 작성 위치 (47쪽)","HTML 문서 안의 `<script><\/script>` 태그로 작성하며, 위치는 `<head>` 영역, `<body>` 영역이고, .js 확장자를 갖는 외부 파일 형태로도 작성할 수 있다."]]},
+ {p:48,topic:"HTML의 이벤트 처리",
+  items:[["onclick","[버튼과 같은 폼 요소에서 지원하며, 사용자가] 해당 요소를 클릭할 때 동작[한다. 핸들러가 false를 반환하면 해당 요소의 어떠한 기능도 수행하지 않는다.]"],
+         ["onmousedown, onmouseup","[onclick과 유사하지만] 마우스를 누를 때와 놓았을 때[를 구분하여 동작한다.]"],
+         ["onmouseover, onmouseout","[마우스의 포인터가] 해당 요소의 위로 올라오거나 벗어날 때 [구동한다.]"],
+         ["onchange","[`<input>`, `<select>`, `<textarea>` 요소에서 지원하며 해당 요소의] 입력 포커스를 다른 곳으로 이동할 때 [구동한다.]"],
+         ["onload","[`<body>` 태그에서 사용되며] 해당 페이지와 해당 페이지에 연결된 외부 내용들이 완전히 로딩되었을 때 구동한[다.]"]]},
+ {p:48,topic:"DOM",en:"Document Object Model",
+  items:[["DOM","DOM은 자바스크립트에서 HTML 페이지의 요소에 접근하거나 변경할 수 있도록 한다. [웹 브라우저는] 웹 페이지가 로딩될 때 [해당 페이지에 대한] DOM을 생성[하며, 이 HTML DOM은 해당 페이지의 요소들을] 계층 구조 형태로 나열한[다.]","Document Object Model"]]}
+]},
+{id:"e",no:"2-3",title:"UI 테스트 설계",learn:"학습 2 · UI 구현하기",pages:[
+ {p:67,topic:"사용성 테스트의 주의 사항",en:"Usability Test",
+  notes:["사용성에만 치중한 나머지 고객의 감성적인 측면에 그칠 수 있다.",
+         "[기본 기능이 정확히 구현되었는지 검사하는] 기본적인 기능 테스트에 대한 누락이 발생[하지 않도록 주의한다.]",
+         "[테스트에 참여하는 인원이] 자율적으로 테스트할 수 있는 환경[이어야 좋은 품질 보장이 가능하다.]",
+         "테스트할 때 자세한 기능 설명, 구현 방법이 제공[되어야 한다.]",
+         "[테스트가] 오랜 시간 진행될 경우 중간에 어떤 사유에서 지연되는지 체크[해야 한다.]"],
+  rel:[["사용성 테스트의 목적","UI 테스트에 대한 보편적인 방법으로, 크게 계획 수립, 사용성 테스트 설계, 사용성 테스트 수행과 결과 검토로 구분하여 진행된다.","Usability Test"]]},
+ {p:68,topic:"사용성 테스트 과정",
+  items:[["1. 계획 수립","목적, [평가 내용(항목) 분석, 사용 환경, 사용자 등을 분석한다.]"],
+         ["2. 테스트 설계","진행 절차 작성, 테[스트 참가자 결정, 테스트 항목의 평가 방향 결정, 다양한 평가 방법으로 설계한다.]"],
+         ["3. 테스트 실행","[설계된] 진행 절차대로 진행한[다.]"],
+         ["4. 결과 보고서 작성","[평]가에 사용된 데이터를 분류하고 분석하며 결과를 통해 문제점을 분[석한 후, 수정에 필요한 의견을 포함하여 보고서를 작성한다.]"]]},
+ {p:68,topic:"테스트 케이스의 작성",
+  items:[["테스트 케이스","어떤 실행 환경에서 어떤 입력값들을 부여하여 원하는 결과가 정확히 나오는지를 판단할 수 있도록 작성[한다.]"]]},
+ {p:74,topic:"호환성 테스트 예시",
+  notes:["최근의 브라우저와 구형 브라우저에서 작동하는가?","이미지를 끄거나 지원하지 않아도 내용에 접근이 가능한가?","텍스트 브라우저에서도 동작하는가?","상세한 메타데이터를 포함하고 있는가?","브라우저 창 크기의 범위 안에서 사이트가 잘 작동하는가?","CSS를 끄거나 지원하지 않아도 내용에 접근이 가능한가?"],
+  rel:[["웹 접근성 테스트 예시","설명을 위한 이미지에 “alt” 속성을 사용하고 있는가? · 폰트 크기를 키웠을 때 레이아웃이 깨지는 곳이 있는가? · 바로가기 메뉴를 제공하는가? · 접근하기 쉬운 폼을 사용하는가? · 색상의 밝기와 대비가 충분한가? · 드롭다운 메뉴에 지체된 응답이 있지는 않은가? · 모든 링크가 설명적인가?"]]},
+ {p:75,topic:"수행 tip",
+  notes:["UI 테스트는 개발자의 관점이 아닌 사용자의 관점에[서 진행하여야 하며, 이를 위해서는 객관성을 갖는 테스트 참가자를 선정할 수 있어야 한다.]"]}
+]}
+];
+
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const plain=s=>String(s).replace(/__|`/g,"");
+const rich=s=>esc(s)
+  .replace(/`(.+?)`/g,'<code>$1</code>')
+  .replace(/__(.+?)__/g,'<u class="pen">$1</u>')
+  .replace(/\[([^\]]+)\]/g,'<span class="fill">[$1]</span>')
+  .replace(/\n/g,'<br>');
+const term=s=>esc(s).replace(/`(.+?)`/g,'<code>$1</code>');
+let cur="all",hide=false,showRel=true;
+try{cur=localStorage.getItem("sc-tab")||"all";hide=localStorage.getItem("sc-hide")==="1";showRel=localStorage.getItem("sc-rel")!=="0"}catch(e){}
+const count=d=>d.pages.reduce((n,p)=>n+(p.items||[]).length+(p.notes||[]).length,0);
+const pagesOf=d=>new Set(d.pages.map(p=>p.p)).size;
+function tabs(){
+  const all=[{id:"all",label:"전체",n:SECS.reduce((n,d)=>n+count(d),0)}].concat(SECS.map(d=>({id:d.id,label:d.no+" "+d.title,n:count(d)})));
+  if(!all.some(t=>t.id===cur))cur="all";
+  $("#tabs").innerHTML=all.map(t=>`<button type="button" class="tab" data-id="${t.id}" aria-pressed="${t.id===cur}">${esc(t.label)}<span class="n">${t.n}</span></button>`).join("");
+}
+const rows=(list,cls)=>`<dl>${list.map(([t,v,en])=>`<div class="row"><dt><span class="t">${term(t)}</span>${en?`<span class="en">${esc(en)}</span>`:""}</dt><dd class="def" tabindex="0">${rich(v)}</dd></div>`).join("")}</dl>`;
+function render(){
+  const q=$("#q").value.trim().toLowerCase();
+  const m=s=>!q||plain(s||"").toLowerCase().includes(q);
+  const hit=r=>m(r[0])||m(r[1])||m(r[2]);
+  let html="";
+  for(const d of SECS){
+    if(cur!=="all"&&cur!==d.id)continue;
+    let body="";
+    for(const p of d.pages){
+      const all=m(p.topic)||m(p.en);
+      const items=(p.items||[]).filter(r=>all||hit(r));
+      const notes=(p.notes||[]).filter(n=>all||m(n));
+      const rel=(p.rel||[]).filter(r=>all||hit(r));
+      if(!items.length&&!notes.length&&!rel.length)continue;
+      body+=`<section class="page${p.pen?" penb":""}"><div class="pno"><b>${p.p}</b>쪽</div><div class="page-body">`+
+        `<h3 class="topic">${esc(p.topic)}${p.en?`<span class="en">${esc(p.en)}</span>`:""}${p.pen?`<span class="pentag">파란 펜 괄호</span>`:""}</h3>`+
+        notes.map(n=>`<p class="note">${rich(n)}</p>`).join("")+
+        (items.length?rows(items):"")+
+        (rel.length?`<div class="rel"><p class="rel-h">관련 용어 · 형광펜 밖</p>${rows(rel)}</div>`:"")+
+        `</div></section>`;
+    }
+    if(body)html+=`<article class="doc"><h2>${d.no}. ${esc(d.title)}</h2><p class="meta">${esc(d.learn)} · 형광펜 있는 쪽 ${pagesOf(d)}개</p>${body}</article>`;
+  }
+  const o=$("#out");
+  o.innerHTML=html||`<p class="empty">“${esc(q)}”에 맞는 내용이 없어요.</p>`;
+  o.classList.toggle("hide",hide);
+  o.classList.toggle("norel",!showRel);
+}
+$("#tabs").addEventListener("click",e=>{const b=e.target.closest(".tab");if(!b)return;cur=b.dataset.id;try{localStorage.setItem("sc-tab",cur)}catch(_){}tabs();render()});
+$("#q").addEventListener("input",render);
+const hb=$("#hideBtn"),rb=$("#relBtn");
+function setHide(v){hide=v;hb.setAttribute("aria-pressed",v);hb.textContent=v?"뜻 보이기":"뜻 가리기";try{localStorage.setItem("sc-hide",v?"1":"0")}catch(_){}render()}
+function setRel(v){showRel=v;rb.setAttribute("aria-pressed",v);rb.textContent=v?"관련 용어 보기":"관련 용어 숨김";try{localStorage.setItem("sc-rel",v?"1":"0")}catch(_){}render()}
+hb.addEventListener("click",()=>setHide(!hide));
+rb.addEventListener("click",()=>setRel(!showRel));
+const reveal=e=>{const d=e.target.closest(".def");if(d&&hide)d.classList.toggle("show")};
+$("#out").addEventListener("click",reveal);
+$("#out").addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){if(e.target.closest(".def")){e.preventDefault();reveal(e)}}});
+tabs();setRel(showRel);setHide(hide);
+</script>
+</body>
+</html>
