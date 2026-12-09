@@ -66,6 +66,9 @@ dd{margin:0;min-width:0}
 .note::before{content:"▸ ";color:var(--accent)}
 .fill{color:var(--muted)}
 code{font-family:var(--f-mono);font-size:0.86em;background:var(--chip);padding:1px 5px;border-radius:4px;white-space:nowrap}
+.shot{margin:2px 0 0;display:flex;flex-direction:column;gap:6px}
+.shot img{display:block;width:100%;max-width:640px;height:auto;border:1px solid var(--line);border-radius:8px;background:#fff}
+.shot figcaption{font-size:0.8rem;color:var(--muted)}
 .rel{border:1px dashed var(--muted);border-radius:10px;padding:10px 14px 12px;display:flex;flex-direction:column;gap:8px}
 .rel-h{margin:0;font-size:0.78rem;font-weight:700;color:var(--muted);letter-spacing:.02em}
 .rel dt .t{background:none;color:var(--ink);padding:0}
@@ -209,7 +212,8 @@ const SECS=[
          ["`<body>...</body>`","사용자에게 보여 주는 실제 내용이 구현되는 부분"]],
   rel:[["HTML (42쪽)","마크업 언어로서 웹 페이지를 표현하는 언어","Hyper Text Markup Language"]]},
  {p:43,topic:"그림 2-6 HTML 레이아웃 관련 태그 위치",pen:true,
-  notes:["위에서부터 Header → Navigation → Section(안에 Article 여러 개)과 오른쪽 Aside → Footer 순서로 놓여요. (그림 전체에 파란 펜 괄호)"]},
+  notes:["위에서부터 Header → Navigation → Section(안에 Article 여러 개)과 오른쪽 Aside → Footer 순서로 놓여요. (그림 전체에 파란 펜 괄호)"],
+  fig:{src:"img/p43-fig2-6.svg",w:538,h:338,alt:"43쪽 그림 2-6 HTML 레이아웃 관련 태그 위치. 위에서부터 Header, Navigation, Section 안의 Article 두 개와 오른쪽 Aside, Footer. 그림 양옆에 파란 펜 괄호.",cap:"PDF 43쪽 그대로 · 그림 양옆에 파란 펜 괄호"}},
  {p:44,topic:"HTML의 레이아웃 관련 태그",
   items:[["Header","해당 페이지의 헤더 영역을 지정[하고 주로] 로고나 회사명, 사이트 맵, 로그인/회원가입 버튼, 검색 버튼 등이 위치한[다.]"],
          ["Navigation","본문의 주요 내비게이션(메인 메뉴) 영역을 지정[한다.]"],
@@ -228,6 +232,7 @@ const SECS=[
  {p:48,topic:"외부 자바스크립트 파일 적용",
   notes:[".js 확장자를 갖는 별도의 외부 자바스크립트 코드 파일을 생성하고, 이를 HTML 페이지에 적용할 수 있다. [이 방식의] 장점은 동일한 자바스크립트 코드를 여러 HTML 페이지에 적용할 수 있다는 것이[다.]",
          "그림 2-10에 노란 펜: `<script src=\"mainScript.js\"><\/script>`"],
+  fig:{src:"img/p48-fig2-10.svg",w:402,h:147,alt:"48쪽 그림 2-10 외부 JavaScript 파일을 적용하는 방법 예시. script src 등호 mainScript.js 줄에 노란 펜.",cap:"PDF 48쪽 그대로 · script src 줄에 노란 펜"},
   rel:[["자바스크립트 (46쪽)","객체지향의 프로그래밍 언어로서 웹 브라우저에서 주로 사용된다. 웹 페이지에서 발생하는 사용자 이벤트에 대한 처리가 가능하다.","JavaScript"],
        ["자바스크립트 작성 위치 (47쪽)","HTML 문서 안의 `<script><\/script>` 태그로 작성하며, 위치는 `<head>` 영역, `<body>` 영역이고, .js 확장자를 갖는 외부 파일 형태로도 작성할 수 있다."]]},
  {p:48,topic:"HTML의 이벤트 처리",
@@ -299,6 +304,7 @@ function render(){
         `<h3 class="topic">${esc(p.topic)}${p.en?`<span class="en">${esc(p.en)}</span>`:""}${p.pen?`<span class="pentag">파란 펜 괄호</span>`:""}</h3>`+
         notes.map(n=>`<p class="note">${rich(n)}</p>`).join("")+
         (items.length?rows(items):"")+
+        (p.fig?`<figure class="shot"><img src="${p.fig.src}" width="${p.fig.w}" height="${p.fig.h}" alt="${esc(p.fig.alt)}" loading="lazy"><figcaption>${esc(p.fig.cap)}</figcaption></figure>`:"")+
         (rel.length?`<div class="rel"><p class="rel-h">관련 용어 · 형광펜 밖</p>${rows(rel)}</div>`:"")+
         `</div></section>`;
     }
