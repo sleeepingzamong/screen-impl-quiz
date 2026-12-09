@@ -34,6 +34,8 @@ h1 .mk{background:linear-gradient(transparent 55%,var(--marker) 55%);color:var(-
 .chip .n{font-size:13px;color:var(--muted);margin-left:6px}
 .chip[aria-pressed=true]{background:var(--ink);color:var(--paper);border-color:var(--ink)}
 .chip[aria-pressed=true] .n{color:inherit;opacity:.75}
+.chip.unit[aria-pressed=true]::before{content:"✓";margin-right:6px;font-weight:700}
+.hint b{color:var(--ink);font-weight:700}
 .hint{font-size:13px;color:var(--muted);margin:0}
 .sheet{background:var(--paper);border:1px solid var(--line);border-top:4px solid var(--omr);border-radius:6px;padding:clamp(18px,3vw,28px);display:flex;flex-direction:column;gap:18px}
 .omr{display:flex;flex-wrap:wrap;gap:6px;padding-bottom:14px;border-bottom:1px dashed var(--omr)}
@@ -97,9 +99,9 @@ h2.sec{font:700 18px/1.3 "Noto Serif KR",serif;margin:0}
     <p class="lead">화면 구현 학습모듈에서 형광펜과 펜으로 표시한 내용으로 만든 객관식 문제예요. 형광펜 밖 관련 용어로 만든 문제에는 따로 표시가 붙어요. <a href="notes.html">요약노트 보기</a></p>
   </header>
   <section class="setup" aria-label="문제 범위">
-    <div class="row"><span class="lab">범위</span><div class="row" id="scopes"></div></div>
+    <div class="row"><span class="lab">범위</span><div class="row" id="scopes" role="group" aria-label="단원 (여러 개 선택 가능)"></div></div>
     <div class="row"><span class="lab">문제 수</span><div class="row" id="counts"></div></div>
-    <p class="hint">범위나 문제 수를 바꾸면 새로 섞어서 시작해요. 문제와 보기 순서는 매번 바뀌어요.</p>
+    <p class="hint"><b id="selinfo"></b> 단원은 여러 개를 눌러 함께 고를 수 있어요. 다시 누르면 빠져요. 범위나 문제 수를 바꾸면 새로 섞어서 시작해요.</p>
   </section>
   <main class="sheet" id="sheet" aria-live="polite"></main>
   <p class="keys">키보드: 1~4로 답 고르기, Enter로 다음 문제</p>
@@ -217,15 +219,29 @@ const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(M
 const load=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k));return v??d}catch(e){return d}};
 const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 const sheet=document.getElementById("sheet");
-let prefs=load("scq-prefs",{scope:"all",count:20});
+const UNITS=["a","b","c","d","e"];
+let prefs=load("scq-prefs",{scopes:[],count:20});
 let R=null;
-const pool=s=>Q.map((q,i)=>i).filter(i=>s==="all"||Q[i][0]===s);
+// 고른 단원 목록. 빈 배열이면 전체
+const pool=sel=>Q.map((q,i)=>i).filter(i=>!sel.length||sel.includes(Q[i][0]));
+const scopeKey=()=>prefs.scopes.join("+")||"all";
 function setup(){
-  document.getElementById("scopes").innerHTML=["all","a","b","c","d","e"].map(s=>`<button type="button" class="chip" data-scope="${s}" aria-pressed="${prefs.scope===s}">${SHORT[s]}<span class="n">${pool(s).length}</span></button>`).join("");
+  const sel=prefs.scopes;
+  document.getElementById("scopes").innerHTML=
+    `<button type="button" class="chip" data-scope="all" aria-pressed="${!sel.length}">${SHORT.all}<span class="n">${Q.length}</span></button>`+
+    UNITS.map(s=>`<button type="button" class="chip unit" data-scope="${s}" aria-pressed="${sel.includes(s)}">${SHORT[s]}<span class="n">${pool([s]).length}</span></button>`).join("");
   document.getElementById("counts").innerHTML=[10,20,0].map(c=>`<button type="button" class="chip" data-count="${c}" aria-pressed="${prefs.count===c}">${c?c+"문제":"전체"}</button>`).join("");
+  document.getElementById("selinfo").textContent=sel.length?`${sel.map(s=>SHORT[s].split(" ")[0]).join(", ")} 단원 · ${pool(sel).length}문제 중에서 출제.`:`전체 ${Q.length}문제 중에서 출제.`;
+}
+function toggleScope(s){
+  if(s==="all"){prefs.scopes=[];return}
+  const set=new Set(prefs.scopes);
+  if(set.has(s))set.delete(s);else set.add(s);
+  prefs.scopes=UNITS.filter(u=>set.has(u));
+  if(prefs.scopes.length===UNITS.length)prefs.scopes=[];
 }
 function start(ids){
-  const list=ids||shuffle(pool(prefs.scope)).slice(0,prefs.count||undefined);
+  const list=ids||shuffle(pool(prefs.scopes)).slice(0,prefs.count||undefined);
   R={list,i:0,picks:[],orders:list.map(()=>shuffle([0,1,2,3])),retry:!!ids};
   show();
 }
@@ -258,7 +274,7 @@ function next(){
 }
 function result(){
   const n=R.list.length,right=R.picks.filter(x=>x===0).length,pct=Math.round(right/n*100);
-  const key=(R.retry?"retry":prefs.scope)+"-"+(prefs.count||"all");
+  const key=(R.retry?"retry":scopeKey())+"-"+(prefs.count||"all");
   const best=load("scq-best",{});let bestLine="";
   if(!R.retry){const b=best[key];if(b===undefined||pct>b){best[key]=pct;save("scq-best",best);bestLine=b===undefined?"이 범위의 첫 기록이에요.":`최고 기록을 넘었어요. 이전 최고 ${b}점`}else bestLine=`이 범위 최고 기록 ${b}점`}
   const by={};R.list.forEach((qi,k)=>{const d=Q[qi][0];by[d]=by[d]||[0,0];by[d][1]++;if(R.picks[k]===0)by[d][0]++});
@@ -273,7 +289,7 @@ function result(){
 }
 document.querySelector(".setup").addEventListener("click",e=>{
   const b=e.target.closest(".chip");if(!b)return;
-  if(b.dataset.scope)prefs.scope=b.dataset.scope;
+  if(b.dataset.scope)toggleScope(b.dataset.scope);
   if(b.dataset.count!==undefined)prefs.count=+b.dataset.count;
   save("scq-prefs",prefs);setup();start();
 });
@@ -289,7 +305,11 @@ document.addEventListener("keydown",e=>{
   if(/^[1-4]$/.test(e.key)&&R.picks[R.i]===undefined){e.preventDefault();pick(R.orders[R.i][+e.key-1])}
   else if((e.key==="Enter"||e.key==="ArrowRight")&&R.picks[R.i]!==undefined&&!(e.target.closest&&e.target.closest("#next"))){e.preventDefault();next()}
 });
-if(!["all","a","b","c","d","e"].includes(prefs.scope))prefs.scope="all";
+// 예전 저장값(scope 하나)도 이어받기
+if(!Array.isArray(prefs.scopes))prefs.scopes=UNITS.includes(prefs.scope)?[prefs.scope]:[];
+delete prefs.scope;
+prefs.scopes=UNITS.filter(u=>prefs.scopes.includes(u));
+if(prefs.scopes.length===UNITS.length)prefs.scopes=[];
 if(![10,20,0].includes(prefs.count))prefs.count=20;
 setup();start();
 }
